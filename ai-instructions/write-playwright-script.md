@@ -6,6 +6,8 @@ Write the test so a person can read it from top to bottom. One comment per step.
 
 `test` and `expect` come from `playwright-instance/fixture.js` (saved browser profile). The first line is `signInWithGoogle`. After that, navigate by clicking.
 
+The first scenario for each role is login to the system. That script signs in and checks the role reached the application. Later scripts for the same role still start with `signInWithGoogle`, then continue with their own steps.
+
 ## Where labels come from
 
 - **This folder only** (no application repo in the workspace): use the words in the scenario and the labels on the running page. Do not invent component file names.

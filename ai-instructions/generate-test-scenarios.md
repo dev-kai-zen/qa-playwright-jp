@@ -6,6 +6,14 @@ Do not write `test.spec.js` in this pass. When the user also wants a script, fin
 
 If `test-cases/test-scenarios.json` is missing, copy `test-cases/test-scenarios.example.json` to that path and replace the sample row.
 
+## First test case
+
+The first test case for each role is login to the system. Place that row first among the role's scenarios.
+
+The login case shows that the role can sign in and enter the application. Later cases for that role may start from an account that is already signed in. Do not put a feature case ahead of the login case.
+
+If the ledger already has rows for that role and none of them is the login case, add the login case and put it first for that role.
+
 ## Where detail comes from
 
 - **This folder only:** write `description`, `steps`, and `expected_result` from the user and from the document they attached. `proof_notes` stays a short hint. Do not invent source-file names.
@@ -19,7 +27,7 @@ Append or update one object per test case. Keep every key from the example. Stat
 |--------|------|
 | `source` | `"BRD"` when the case traces to the supplied BRD; `"APP"` when the behavior is not in that BRD |
 | `description`, `steps`, `expected_result` | User-facing language only. No Playwright locators. |
-| `steps` | Each item is `{ "prerequisite": "", "text": "" }`. `prerequisite` is what must already be true for that step. `text` is the step. A plain string is still accepted as the step text. |
+| `steps` | Each item is `{ "prerequisite": "", "text": "" }`. `prerequisite` is optional. Leave it empty unless that step needs a condition the earlier steps do not create, such as the signed-in role, a scope, or a record that must already exist. Do not restate the previous step. `text` is the step. A plain string is still accepted as the step text. |
 | `proof_notes` | Hint for whoever writes the script. Leave it off the scenario editor and off the QA report. |
 | `tester_notes` | Suggestions or observations. These print on the report. |
 | `remarks` | Leave empty on a new row. The runner writes a failure or blocked reason here. |
