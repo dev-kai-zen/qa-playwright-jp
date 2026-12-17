@@ -4,10 +4,29 @@ Reusable Playwright project. One test case is one file, `test-cases/<CASE-ID>/te
 
 ## Setup
 
-1. `npm install`
-2. Copy `.env.example` to `.env` and set `QA_BASE_URL`.
-3. Copy `test-cases/test-scenarios.example.json` to `test-cases/test-scenarios.json`.
-4. `npm run profile` once and sign in. That browser profile stays on this machine.
+1. Install dependencies.
+
+```text
+npm install
+```
+
+2. Copy the env file, then set `QA_BASE_URL` in `.env`.
+
+```text
+cp .env.example .env
+```
+
+3. Copy the blank ledger.
+
+```text
+cp test-cases/test-scenarios.example.json test-cases/test-scenarios.json
+```
+
+4. Open the browser once and sign in. That browser profile stays on this machine.
+
+```text
+npm run setup:profile
+```
 
 ## Run
 
@@ -20,6 +39,14 @@ npm run modify:report
 npm run update:screenshots
 npm run update:screenshots -- PROJECT-ROLE-001
 npm run clear:test_cases
+```
+
+`npm run test:case` runs one id. To run a numbered range, such as `LMS-AA-003` through `LMS-AA-015`, loop it. Each id needs a ledger row and a `test.spec.js`. A failed case does not stop the rest.
+
+```bash
+for n in $(seq 3 15); do
+  npm run test:case -- "$(printf 'LMS-AA-%03d' "$n")"
+done
 ```
 
 `edit:scenarios` is the page for the ledger. Set the roles under test once, then pick a role on each case. Change any case field, add or remove a case, and choose which PNG files are attached. Save writes `test-cases/test-scenarios.json` and rebuilds the print report. If the ledger file is missing, the page can start it from the blank sample. Ctrl+C stops the page.

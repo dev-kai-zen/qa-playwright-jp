@@ -540,11 +540,10 @@ export function writeScenarios(doc) {
 export function reportMeta(doc) {
   const saved = doc.report || {}
   return {
-    title: saved.title || process.env.QA_REPORT_TITLE?.trim() || doc.title || 'QA Testing Report',
-    tester: saved.tester || process.env.QA_TESTER?.trim() || 'QA Team',
+    title: saved.title || doc.title || 'QA Testing Report',
+    tester: saved.tester || 'QA Team',
     date:
       saved.date ||
-      process.env.QA_DATE?.trim() ||
       new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }),
     company: companyPrimaryColor(),
   }
