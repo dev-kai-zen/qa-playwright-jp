@@ -29,7 +29,7 @@ Append or update one object per test case. Keep every key from the example. Stat
 | `description`, `steps`, `expected_result` | User-facing language only. No Playwright locators. |
 | `steps` | Each item is `{ "prerequisite": "", "text": "" }`. `prerequisite` is optional. Leave it empty unless that step needs a condition the earlier steps do not create, such as the signed-in role, a scope, or a record that must already exist. Do not restate the previous step. `text` is the step. A plain string is still accepted as the step text. |
 | `proof_notes` | Hint for whoever writes the script. Leave it off the scenario editor and off the QA report. |
-| `tester_notes` | Suggestions or observations. These print on the report. |
+| `tester_notes` | Leave empty when generating. Do not write suggestions or observations. The tester adds these on the report. |
 | `remarks` | Leave empty on a new row. The runner writes a failure or blocked reason here. |
 | `brd_reference` | Required on every `"source": "BRD"` row. Omit it on `"source": "APP"` rows. |
 | `role` | One of the names in the ledger `roles` list. Leave `role_code` empty; a save fills it from the role name. |
