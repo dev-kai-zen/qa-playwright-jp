@@ -41,6 +41,14 @@ npm run update:screenshots -- PROJECT-ROLE-001
 npm run clear:test_cases
 ```
 
+`npm run test:case` runs one id. To run a numbered range, such as `LMS-AA-003` through `LMS-AA-015`, loop it. Each id needs a ledger row and a `test.spec.js`. A failed case does not stop the rest.
+
+```bash
+for n in $(seq 3 15); do
+  npm run test:case -- "$(printf 'LMS-AA-%03d' "$n")"
+done
+```
+
 `edit:scenarios` is the page for the ledger. Set the roles under test once, then pick a role on each case. Change any case field, add or remove a case, and choose which PNG files are attached. Save writes `test-cases/test-scenarios.json` and rebuilds the print report. If the ledger file is missing, the page can start it from the blank sample. Ctrl+C stops the page.
 
 `npm run test:role -- employee` runs every case whose role name becomes `employee`. A name with spaces, such as Legal Manager, becomes `legal-manager`.
