@@ -1,11 +1,11 @@
 /**
  * Build reports/qa-test-report.html from test-cases/test-scenarios.json
  *
- *   npm run report
+ *   npm run generate:report
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadQaEnv } from '../helpers/env.js'
 
 loadQaEnv()
@@ -107,16 +107,33 @@ function testerNoteItems(s) {
   return list.map((item) => String(item).trim()).filter(Boolean)
 }
 
-function buildCard(s, doc) {
+const STATUS_ORDER = ['not_run', 'passed', 'failed', 'blocked', 'pending', 'incomplete', 'skipped']
+
+function statusOptions(current) {
+  const st = String(current || 'not_run').toLowerCase()
+  return STATUS_ORDER.map(
+    (value) =>
+      `<option value="${value}"${value === st ? ' selected' : ''}>${escapeHtml(statusLabel(value))}</option>`,
+  ).join('')
+}
+
+function editPlain(field, value, tag, className = 'edit-text') {
+  return `<${tag} class="${className}" contenteditable="true" data-field="${field}" spellcheck="true">${escapeHtml(value || '')}</${tag}>`
+}
+
+function buildCard(s, doc, options = {}) {
   const shots = (s.screenshots || [])
     .map((rel) => {
       const abs = path.join(casesRoot, rel)
       if (!fs.existsSync(abs)) return null
-      const href = path.relative(reportsDir, abs).split(path.sep).join('/')
+      const href = options.shotPrefix
+        ? `${options.shotPrefix}${String(rel).split(path.sep).join('/')}`
+        : path.relative(reportsDir, abs).split(path.sep).join('/')
       return { rel, href: escapeHtml(href) }
     })
     .filter(Boolean)
 
+  const editing = Boolean(options.editable)
   const stepsList = (s.steps || []).map((step) => `<li>${escapeHtml(step)}</li>`).join('')
   const shotHtml = shots.length
     ? `<div class="card-shots">${shots
@@ -126,15 +143,36 @@ function buildCard(s, doc) {
         )
         .join('')}</div>`
     : ''
-  const stepsBlock = stepsList
-    ? `<details class="steps" open><summary>Test steps</summary><ol class="steps-list">${stepsList}</ol></details>`
-    : ''
+  const stepsBlock = editing
+    ? `<label class="edit-label">Steps, one per line<textarea class="edit-box" data-field="steps">${escapeHtml((s.steps || []).join('\n'))}</textarea></label>`
+    : stepsList
+      ? `<details class="steps" open><summary>Test steps</summary><ol class="steps-list">${stepsList}</ol></details>`
+      : ''
   const testerNotes = testerNoteItems(s)
-  const remarksHtml = s.remarks && String(s.remarks).trim()
-    ? `<dt>Technical remarks</dt><dd class="remarks">${escapeHtml(s.remarks)}</dd>`
-    : ''
-  const testerNotesHtml = testerNotes.length
-    ? `<dt>Tester notes</dt><dd class="tester-notes"><ul>${testerNotes.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul></dd>`
+  const remarksHtml = editing
+    ? `<dt>Technical remarks</dt><dd class="remarks">${editPlain('remarks', s.remarks, 'div')}</dd>`
+    : s.remarks && String(s.remarks).trim()
+      ? `<dt>Technical remarks</dt><dd class="remarks">${escapeHtml(s.remarks)}</dd>`
+      : ''
+  const testerNotesHtml = editing
+    ? `<dt>Tester notes</dt><dd class="tester-notes"><label class="edit-label">One note per line<textarea class="edit-box" data-field="tester_notes">${escapeHtml(testerNotes.join('\n'))}</textarea></label></dd>`
+    : testerNotes.length
+      ? `<dt>Tester notes</dt><dd class="tester-notes"><ul>${testerNotes.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul></dd>`
+      : ''
+  const descriptionHtml = editing
+    ? editPlain('description', s.description, 'h3', 'case-title edit-text')
+    : `<h3 class="case-title">${escapeHtml(s.description)}</h3>`
+  const roleHtml = editing
+    ? `<p class="case-role"><span class="muted">Role</span> ${editPlain('role', s.role, 'span')}</p>`
+    : `<p class="case-role"><span class="muted">Role</span> ${escapeHtml(roleForScenario(s, doc))}</p>`
+  const expectedHtml = editing
+    ? editPlain('expected_result', s.expected_result, 'div')
+    : escapeHtml(s.expected_result || '—')
+  const actualHtml = editing
+    ? editPlain('actual_result', s.actual_result, 'div')
+    : escapeHtml(s.actual_result || '—')
+  const statusSelect = editing
+    ? `<select class="edit-status edit-only" data-field="status">${statusOptions(s.status)}</select>`
     : ''
   const brd = s.brd_reference
   const brdBlock =
@@ -148,10 +186,10 @@ function buildCard(s, doc) {
       : ''
 
   const blockClass = shots.length ? 'case-block case-block--has-shots' : 'case-block'
-  return `<div class="${blockClass}"><article class="case-card ${statusClass(s.status)}"><header class="case-card__head"><p class="case-id">${escapeHtml(caseIdLabel(s))}</p><span class="badge ${statusClass(s.status)}">${escapeHtml(statusLabel(s.status))}</span></header><h3 class="case-title">${escapeHtml(s.description)}</h3><p class="case-role"><span class="muted">Role</span> ${escapeHtml(roleForScenario(s, doc))}</p>${brdBlock}${stepsBlock}<dl class="case-fields"><dt>Expected</dt><dd>${escapeHtml(s.expected_result || '—')}</dd><dt>Actual</dt><dd>${escapeHtml(s.actual_result || '—')}</dd>${remarksHtml}${testerNotesHtml}</dl></article>${shotHtml}</div>`
+  return `<div class="${blockClass}"><article class="case-card ${statusClass(s.status)}" data-case-id="${escapeHtml(s.test_case_id)}"><header class="case-card__head"><p class="case-id">${escapeHtml(caseIdLabel(s))}</p><span class="badge-wrap"><span class="badge ${statusClass(s.status)}">${escapeHtml(statusLabel(s.status))}</span>${statusSelect}</span></header>${descriptionHtml}${roleHtml}${brdBlock}${stepsBlock}<dl class="case-fields"><dt>Expected</dt><dd>${expectedHtml}</dd><dt>Actual</dt><dd>${actualHtml}</dd>${remarksHtml}${testerNotesHtml}</dl></article>${shotHtml}</div>`
 }
 
-function buildHtml(doc, meta) {
+function buildHtml(doc, meta, options = {}) {
   const rows = summarizeByRole(doc.scenarios)
   const ledgerUpdated = doc.updated_at
     ? new Date(doc.updated_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -178,7 +216,21 @@ function buildHtml(doc, meta) {
       </tr>`,
     )
     .join('')
-  const cards = doc.scenarios.map((s) => buildCard(s, doc)).join('\n')
+  const cards = doc.scenarios.map((s) => buildCard(s, doc, options)).join('\n')
+  const editing = Boolean(options.editable)
+  const titleHtml = editing
+    ? editPlain('title', meta.title, 'h1', 'edit-text')
+    : `<h1>${escapeHtml(meta.title)}</h1>`
+  const testerHtml = editing
+    ? editPlain('tester', meta.tester, 'strong')
+    : `<strong>${escapeHtml(meta.tester)}</strong>`
+  const dateHtml = editing
+    ? editPlain('date', meta.date, 'strong')
+    : `<strong>${escapeHtml(meta.date)}</strong>`
+  const editBar = editing
+    ? `<div class="edit-bar edit-only"><p>Edit the fields, then Save. This writes <code>test-cases/test-scenarios.json</code>. To attach PNG files you added by hand, run <code>npm run update:screenshots</code>.</p><button type="button" id="save-report">Save</button><span id="save-state"></span></div>`
+    : ''
+  const editScript = editing ? editClientScript() : ''
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -237,6 +289,14 @@ function buildHtml(doc, meta) {
     table.signoff { margin-top:32px; break-inside:avoid; }
     table.signoff td.signature { height:64px; }
     .print-hint { margin-top:32px; font-size:9pt; color:var(--muted); text-align:center; }
+    .badge-wrap { display:flex; align-items:center; gap:8px; }
+    .edit-bar { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:-28px -32px 24px; padding:12px 32px; background:#fff7ed; border-bottom:3px solid var(--company); }
+    .edit-bar p { margin:0; flex:1; min-width:220px; font-size:10pt; }
+    .edit-bar button { font:inherit; font-weight:700; background:var(--company); color:#fff; border:0; border-radius:6px; padding:8px 16px; cursor:pointer; }
+    .edit-text:focus, .edit-box:focus, .edit-status:focus { outline:2px solid var(--company); }
+    .edit-label { display:block; margin:10px 0; font-weight:700; color:var(--muted); font-size:10pt; }
+    .edit-box { display:block; width:100%; margin-top:4px; min-height:4.5em; font:inherit; color:var(--ink); padding:8px; border:1px solid var(--line); border-radius:6px; }
+    #save-state { font-size:10pt; color:var(--muted); }
     @page { margin:16mm 14mm; }
     @media print {
       body, .sheet, .case-card, .case-card.status-fail { background:#fff; }
@@ -295,7 +355,7 @@ function buildHtml(doc, meta) {
         page-break-inside:avoid;
       }
       .shot figcaption { padding:4pt 6pt; font-size:7.5pt; break-inside:avoid; page-break-inside:avoid; }
-      .print-hint { display:none; }
+      .print-hint, .edit-bar, .edit-only { display:none; }
       h2.section-title { margin:14pt 0 8pt; break-after:avoid; page-break-after:avoid; }
       h2.section-title--cases { break-before:page; page-break-before:always; margin-top:0; }
       table.signoff { margin-top:18pt; break-inside:avoid; page-break-inside:avoid; }
@@ -307,10 +367,11 @@ function buildHtml(doc, meta) {
 <body>
   <div class="sheet">
     <header class="report-header">
-      <h1>${escapeHtml(meta.title)}</h1>
+      ${editBar}
+      ${titleHtml}
       <div class="report-meta">
-        <span><span class="muted">Tester</span> <strong>${escapeHtml(meta.tester)}</strong></span>
-        <span><span class="muted">Report date</span> <strong>${escapeHtml(meta.date)}</strong></span>
+        <span><span class="muted">Tester</span> ${testerHtml}</span>
+        <span><span class="muted">Report date</span> ${dateHtml}</span>
       </div>
       <p class="report-sub">Test ledger last updated ${escapeHtml(ledgerUpdated)} · ${doc.scenarios.length} scenarios</p>
     </header>
@@ -339,21 +400,116 @@ function buildHtml(doc, meta) {
     </table>
     <p class="print-hint">Use the browser Print dialog and choose Save as PDF.</p>
   </div>
+  ${editScript}
 </body>
 </html>`
 }
 
-const doc = JSON.parse(fs.readFileSync(scenariosFile, 'utf8'))
-const meta = {
-  title: process.env.QA_REPORT_TITLE?.trim() || doc.title || 'QA Testing Report',
-  tester: process.env.QA_TESTER?.trim() || 'QA Team',
-  date:
-    process.env.QA_DATE?.trim() ||
-    new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }),
-  company: companyPrimaryColor(),
+function editClientScript() {
+  return `<script>
+    const state = document.getElementById('save-state')
+    document.querySelectorAll('.edit-status').forEach((select) => {
+      select.addEventListener('change', () => {
+        const badge = select.closest('.case-card').querySelector('.badge')
+        if (badge) badge.textContent = select.selectedOptions[0].textContent
+      })
+    })
+    function fieldValue(root, name) {
+      const node = root.querySelector('[data-field="' + name + '"]')
+      if (!node) return ''
+      if (node.tagName === 'TEXTAREA' || node.tagName === 'SELECT') return node.value
+      return (node.innerText || '').trim()
+    }
+    function lines(value) {
+      return String(value || '').split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean)
+    }
+    document.getElementById('save-report').addEventListener('click', async () => {
+      const scenarios = [...document.querySelectorAll('[data-case-id]')].map((card) => ({
+        test_case_id: card.getAttribute('data-case-id'),
+        description: fieldValue(card, 'description'),
+        role: fieldValue(card, 'role'),
+        status: fieldValue(card, 'status'),
+        steps: lines(fieldValue(card, 'steps')),
+        expected_result: fieldValue(card, 'expected_result'),
+        actual_result: fieldValue(card, 'actual_result'),
+        remarks: fieldValue(card, 'remarks'),
+        tester_notes: lines(fieldValue(card, 'tester_notes')),
+      }))
+      state.textContent = 'Saving…'
+      const res = await fetch('/api/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: fieldValue(document, 'title'),
+          tester: fieldValue(document, 'tester'),
+          date: fieldValue(document, 'date'),
+          scenarios,
+        }),
+      })
+      if (!res.ok) {
+        state.textContent = 'Save failed.'
+        return
+      }
+      state.textContent = 'Saved.'
+      location.reload()
+    })
+  </script>`
 }
 
-fs.mkdirSync(reportsDir, { recursive: true })
-const outFile = path.join(reportsDir, 'qa-test-report.html')
-fs.writeFileSync(outFile, buildHtml(doc, meta), 'utf8')
-console.log(`Report written: ${outFile}`)
+export function scenariosPath() {
+  return scenariosFile
+}
+
+export function readScenarios() {
+  if (!fs.existsSync(scenariosFile)) {
+    throw new Error(
+      'Missing test-cases/test-scenarios.json. Copy test-cases/test-scenarios.example.json to that path first.',
+    )
+  }
+  return JSON.parse(fs.readFileSync(scenariosFile, 'utf8'))
+}
+
+export function writeScenarios(doc) {
+  doc.updated_at = new Date().toISOString()
+  fs.writeFileSync(scenariosFile, `${JSON.stringify(doc, null, 2)}\n`, 'utf8')
+}
+
+export function reportMeta(doc) {
+  const saved = doc.report || {}
+  return {
+    title: saved.title || process.env.QA_REPORT_TITLE?.trim() || doc.title || 'QA Testing Report',
+    tester: saved.tester || process.env.QA_TESTER?.trim() || 'QA Team',
+    date:
+      saved.date ||
+      process.env.QA_DATE?.trim() ||
+      new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }),
+    company: companyPrimaryColor(),
+  }
+}
+
+/** Write the print report. Pass { editable, shotPrefix } for the in-browser editor. */
+export function renderReport(doc, options = {}) {
+  return buildHtml(doc, reportMeta(doc), options)
+}
+
+export function writeQaReport(doc, options = {}) {
+  fs.mkdirSync(reportsDir, { recursive: true })
+  const outFile = path.join(reportsDir, 'qa-test-report.html')
+  fs.writeFileSync(outFile, renderReport(doc, options), 'utf8')
+  return outFile
+}
+
+export const casesRootDir = casesRoot
+export const STATUS_VALUES = new Set(STATUS_ORDER)
+
+function isDirectRun() {
+  const entry = process.argv[1]
+  if (!entry) return false
+  return import.meta.url === pathToFileURL(entry).href
+}
+
+if (isDirectRun()) {
+  const doc = readScenarios()
+  const outFile = writeQaReport(doc)
+  console.log(`Report written: ${outFile}`)
+}

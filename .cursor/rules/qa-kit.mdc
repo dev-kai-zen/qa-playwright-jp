@@ -8,6 +8,6 @@ Open `ai-instructions/README.md` and follow only the file that matches the reque
 - Playwright script: `ai-instructions/write-playwright-script.md`
 - Scenario rows: `ai-instructions/generate-test-scenarios.md`
 
-New scripts use Playwright for clicks, typing, and checks. Import only `shots`, `markPassedCase`, `markBlockedCase`, and `markIncompleteCase` from `helpers/case-outcome.js`.
+New scripts use Playwright for clicks, typing, and checks. Import `signInWithGoogle` from `helpers/google-sign-in.js`, and `shots`, `markPassedCase`, `markBlockedCase`, and `markIncompleteCase` from `helpers/case-outcome.js`.
 
 Do not read or commit `.env`, `playwright-instance/profile/`, `test-results/`, `reports/`, or files under `test-cases/` other than `test-scenarios.example.json`. If an application repo is open in the workspace, read the screen source before choosing locators.

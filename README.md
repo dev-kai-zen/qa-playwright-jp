@@ -15,14 +15,25 @@ Reusable Playwright project. One test case is one file, `test-cases/<CASE-ID>/te
 npm run test:case -- PROJECT-ROLE-001
 npm run test:role -- employee
 npm run generate:report
+npm run modify:report
+npm run update:screenshots
+npm run update:screenshots -- PROJECT-ROLE-001
 npm run clear:test_cases
 ```
+
+`modify:report` opens the report in the browser. Edit the title, tester, date, and each case, then Save. That writes `test-cases/test-scenarios.json`. Ctrl+C stops the page.
+
+`update:screenshots` attaches every PNG in `test-cases/<CASE-ID>/screenshots/` to that case and rebuilds the report. Add the case id after `--` to update one case.
 
 `clear:test_cases` asks you to type `y` or `n` before it deletes local cases. `test-scenarios.example.json` stays.
 
 ## What stays off GitHub
 
 `.env`, the signed-in browser profile, local scenarios and scripts under `test-cases/` (except the blank example), screenshots, the HTML report, and Playwright output. Those can contain accounts and what was on screen.
+
+## Playwright syntax
+
+[playwright-cheat-sheet/README.md](playwright-cheat-sheet/README.md)
 
 ## Instructions for an assistant
 

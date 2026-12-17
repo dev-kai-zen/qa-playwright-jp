@@ -7,6 +7,8 @@
     "test:case": "node scripts/run-test-case-id.js",
     "test:role": "node scripts/run-role.js",
     "generate:report": "node scripts/generate-qa-report.js",
+    "modify:report": "node scripts/modify-report.js",
+    "update:screenshots": "node scripts/update-screenshots.js",
     "clear:test_cases": "node scripts/clear-test-cases.js",
     "profile": "node playwright-instance/open-profile.js",
     "postinstall": "playwright install chromium"
