@@ -15,6 +15,8 @@ import {
   readScenarios,
   renderReport,
   STATUS_VALUES,
+  cleanSteps,
+  roleCodeFromName,
   writeQaReport,
   writeScenarios,
 } from './generate-qa-report.js'
@@ -53,10 +55,11 @@ function applySave(payload) {
     const row = byId.get(patch.test_case_id)
     if (!row) continue
     row.description = String(patch.description || '')
-    row.role = String(patch.role || '')
+    row.role = String(patch.role || '').trim()
+    row.role_code = roleCodeFromName(row.role)
     const status = String(patch.status || '').toLowerCase()
     if (STATUS_VALUES.has(status)) row.status = status
-    row.steps = Array.isArray(patch.steps) ? patch.steps.map((step) => String(step)) : row.steps
+    if (Array.isArray(patch.steps)) row.steps = cleanSteps(patch.steps, row.steps)
     row.expected_result = String(patch.expected_result || '')
     row.actual_result = String(patch.actual_result || '')
     row.remarks = String(patch.remarks || '')

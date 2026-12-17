@@ -19,9 +19,12 @@ Append or update one object per test case. Keep every key from the example. Stat
 |--------|------|
 | `source` | `"BRD"` when the case traces to the supplied BRD; `"APP"` when the behavior is not in that BRD |
 | `description`, `steps`, `expected_result` | User-facing language only. No Playwright locators. |
-| `proof_notes` | Hints for whoever writes the script |
+| `steps` | Each item is `{ "prerequisite": "", "text": "" }`. `prerequisite` is what must already be true for that step. `text` is the step. A plain string is still accepted as the step text. |
+| `proof_notes` | Hint for whoever writes the script. Leave it off the scenario editor and off the QA report. |
+| `tester_notes` | Suggestions or observations. These print on the report. |
+| `remarks` | Leave empty on a new row. The runner writes a failure or blocked reason here. |
 | `brd_reference` | Required on every `"source": "BRD"` row. Omit it on `"source": "APP"` rows. |
-| `role`, `role_code` | The role the person uses for this case |
+| `role` | One of the names in the ledger `roles` list. Leave `role_code` empty; a save fills it from the role name. |
 
 ### BRD must come from the user
 

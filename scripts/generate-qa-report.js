@@ -15,6 +15,59 @@ const scenariosFile = path.join(root, 'test-cases', 'test-scenarios.json')
 const reportsDir = path.join(root, 'reports')
 const casesRoot = path.join(root, 'test-cases')
 
+export function roleCodeFromName(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function asSteps(raw, legacyPrereqs) {
+  const steps = Array.isArray(raw) ? raw : []
+  const extras = Array.isArray(legacyPrereqs) ? legacyPrereqs : []
+  return steps.map((step, index) => {
+    if (step && typeof step === 'object') {
+      return {
+        prerequisite: String(step.prerequisite || '').trim(),
+        text: String(step.text || '').trim(),
+      }
+    }
+    return {
+      prerequisite: String(extras[index] || '').trim(),
+      text: String(step || '').trim(),
+    }
+  })
+}
+
+/** Steps with a prerequisite or instruction. Accepts plain strings from older ledgers. */
+export function stepLines(raw, legacyPrereqs) {
+  return asSteps(raw, legacyPrereqs).filter((step) => step.prerequisite || step.text)
+}
+
+/**
+ * Save steps as { prerequisite, text }.
+ * A plain string keeps the prerequisite already stored at that index.
+ */
+export function cleanSteps(raw, previous) {
+  const prior = asSteps(previous)
+  const incoming = Array.isArray(raw) ? raw : []
+  return incoming
+    .map((step, index) => {
+      if (step && typeof step === 'object') {
+        return {
+          prerequisite: String(step.prerequisite || '').trim(),
+          text: String(step.text || '').trim(),
+        }
+      }
+      return {
+        prerequisite: prior[index] ? prior[index].prerequisite : '',
+        text: String(step || '').trim(),
+      }
+    })
+    .filter((step) => step.prerequisite || step.text)
+}
+
 function escapeHtml(s) {
   return String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -134,7 +187,15 @@ function buildCard(s, doc, options = {}) {
     .filter(Boolean)
 
   const editing = Boolean(options.editable)
-  const stepsList = (s.steps || []).map((step) => `<li>${escapeHtml(step)}</li>`).join('')
+  const records = stepLines(s.steps, s.prerequisites)
+  const stepsList = records
+    .map((step) => {
+      const pre = step.prerequisite
+        ? `<div class="step-prereq"><span class="muted">Prerequisite</span> ${escapeHtml(step.prerequisite)}</div>`
+        : ''
+      return `<li>${pre}${escapeHtml(step.text)}</li>`
+    })
+    .join('')
   const shotHtml = shots.length
     ? `<div class="card-shots">${shots
         .map(
@@ -144,7 +205,7 @@ function buildCard(s, doc, options = {}) {
         .join('')}</div>`
     : ''
   const stepsBlock = editing
-    ? `<label class="edit-label">Steps, one per line<textarea class="edit-box" data-field="steps">${escapeHtml((s.steps || []).join('\n'))}</textarea></label>`
+    ? `<label class="edit-label">Steps, one per line<textarea class="edit-box" data-field="steps">${escapeHtml(records.map((step) => step.text).join('\n'))}</textarea></label>`
     : stepsList
       ? `<details class="steps" open><summary>Test steps</summary><ol class="steps-list">${stepsList}</ol></details>`
       : ''
@@ -155,9 +216,9 @@ function buildCard(s, doc, options = {}) {
       ? `<dt>Technical remarks</dt><dd class="remarks">${escapeHtml(s.remarks)}</dd>`
       : ''
   const testerNotesHtml = editing
-    ? `<dt>Tester notes</dt><dd class="tester-notes"><label class="edit-label">One note per line<textarea class="edit-box" data-field="tester_notes">${escapeHtml(testerNotes.join('\n'))}</textarea></label></dd>`
+    ? `<dt>Suggestions or observations</dt><dd class="tester-notes"><label class="edit-label">One note per line<textarea class="edit-box" data-field="tester_notes">${escapeHtml(testerNotes.join('\n'))}</textarea></label></dd>`
     : testerNotes.length
-      ? `<dt>Tester notes</dt><dd class="tester-notes"><ul>${testerNotes.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul></dd>`
+      ? `<dt>Suggestions or observations</dt><dd class="tester-notes"><ul class="steps-list">${testerNotes.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul></dd>`
       : ''
   const descriptionHtml = editing
     ? editPlain('description', s.description, 'h3', 'case-title edit-text')
@@ -282,6 +343,8 @@ function buildHtml(doc, meta, options = {}) {
     dl.case-fields dd.remarks { white-space:pre-wrap; }
     details.steps { margin:10px 0; border:1px solid var(--line); border-radius:6px; padding:8px 12px; background:#fff; }
     details.steps summary { color:var(--ink); font-weight:700; }
+    .steps-list { margin:8px 0 0; padding-left:1.25rem; }
+    .step-prereq { color:var(--muted); font-size:9.5pt; margin-bottom:2px; }
     .card-shots { display:grid; grid-template-columns:1fr; gap:12px; margin-top:12px; }
     .shot { margin:0; border:1px solid var(--line); border-radius:6px; overflow:hidden; background:#fff; break-inside:avoid; page-break-inside:avoid; }
     .shot img { display:block; width:100%; height:auto; max-width:100%; background:#fff; }
@@ -487,9 +550,209 @@ export function reportMeta(doc) {
   }
 }
 
+function roleChoices(doc) {
+  const names = []
+  const push = (name) => {
+    const value = String(name || '').trim()
+    if (value && !names.includes(value)) names.push(value)
+  }
+  for (const name of doc.roles || []) push(name)
+  for (const row of doc.scenarios || []) push(row.role || row.role_code)
+  return names
+}
+
+function summaryTables(doc) {
+  const rows = summarizeByRole(doc.scenarios)
+  const cell = 'border border-slate-200 px-3 py-2'
+  const head = 'border border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold'
+  const num = `${cell} text-center`
+  const execRows = rows
+    .map(
+      (r) => `<tr>
+        <td class="${cell}">${escapeHtml(r.role)}</td>
+        <td class="${num}">${r.total}</td>
+        <td class="${num}">${r.executed}</td>
+        <td class="${num}">${r.notExecuted}</td>
+        <td class="${num}">${r.pending}</td>
+        <td class="${num}">${r.incomplete}</td>
+      </tr>`,
+    )
+    .join('')
+  const outcomeRows = rows
+    .map(
+      (r) => `<tr>
+        <td class="${cell}">${escapeHtml(r.role)}</td>
+        <td class="${num}">${r.pass}</td>
+        <td class="${num}">${r.failed}</td>
+        <td class="${num}">${r.blocked}</td>
+      </tr>`,
+    )
+    .join('')
+  return `<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Execution summary</h2>
+      <table class="mt-3 w-full border-collapse text-sm">
+        <thead><tr><th class="${head}">Role</th><th class="${head}"># of test cases</th><th class="${head}">Executed</th><th class="${head}">Not executed</th><th class="${head}">Pending</th><th class="${head}">Incomplete</th></tr></thead>
+        <tbody>${execRows}</tbody>
+      </table>
+    </section>
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Outcome summary</h2>
+      <table class="mt-3 w-full border-collapse text-sm">
+        <thead><tr><th class="${head}">Role</th><th class="${head}">Pass</th><th class="${head}">Failed</th><th class="${head}">Blocked</th></tr></thead>
+        <tbody>${outcomeRows}</tbody>
+      </table>
+    </section>`
+}
+
+function editArea(label, field, value, hint) {
+  const hintHtml = hint
+    ? `<span class="mt-1 block font-normal normal-case tracking-normal text-slate-400">${escapeHtml(hint)}</span>`
+    : ''
+  return `<label class="mb-3 block text-xs font-semibold uppercase tracking-wide text-slate-500">${escapeHtml(label)}${hintHtml}<textarea data-field="${field}" class="mt-1.5 min-h-24 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-900 shadow-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200">${escapeHtml(value || '')}</textarea></label>`
+}
+
+function buildEditableHtml(doc, meta, options) {
+  const names = roleChoices(doc)
+  const inputClass =
+    'mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-900 shadow-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200'
+  const cards = doc.scenarios
+    .map((s) => {
+      const shots = (s.screenshots || [])
+        .map((rel) => {
+          const abs = path.join(casesRoot, rel)
+          if (!fs.existsSync(abs)) return null
+          const href = options.shotPrefix
+            ? `${options.shotPrefix}${String(rel).split(path.sep).join('/')}`
+            : path.relative(reportsDir, abs).split(path.sep).join('/')
+          return { rel, href }
+        })
+        .filter(Boolean)
+      const shotHtml = shots.length
+        ? `<div class="mt-4 grid gap-3 sm:grid-cols-2">${shots
+            .map(
+              (sh) =>
+                `<figure class="overflow-hidden rounded-xl border border-slate-200 bg-slate-50"><img class="h-40 w-full object-cover" src="${escapeHtml(sh.href)}" alt="Evidence ${escapeHtml(caseIdLabel(s))}" /><figcaption class="px-2 py-2 text-xs text-slate-500">${escapeHtml(path.basename(sh.rel))}</figcaption></figure>`,
+            )
+            .join('')}</div>`
+        : ''
+      const currentRole = String(s.role || s.role_code || '')
+      const roleOptions = [`<option value="">Select a role</option>`]
+        .concat(
+          names.map(
+            (name) =>
+              `<option value="${escapeHtml(name)}"${name === currentRole ? ' selected' : ''}>${escapeHtml(name)}</option>`,
+          ),
+        )
+        .join('')
+      const failed = String(s.status || '').toLowerCase() === 'failed'
+      const cardClass = failed
+        ? 'rounded-2xl border border-rose-300 bg-white p-5 shadow-sm'
+        : 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm'
+      return `<article class="${cardClass}" data-case-id="${escapeHtml(s.test_case_id)}">
+        <div class="mb-4 flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wide text-orange-600">${escapeHtml(caseIdLabel(s))}</p>
+          </div>
+          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Status<select data-field="status" class="${inputClass}">${statusOptions(s.status)}</select></label>
+        </div>
+        ${editArea('Description', 'description', s.description)}
+        <label class="mb-3 block text-xs font-semibold uppercase tracking-wide text-slate-500">Role<select data-field="role" class="${inputClass}">${roleOptions}</select></label>
+        ${editArea('Steps', 'steps', stepLines(s.steps, s.prerequisites).map((step) => step.text).join('\n'), 'One step per line. Each step’s prerequisite is edited on the ledger page.')}
+        <div class="grid gap-4 md:grid-cols-2">
+          ${editArea('Expected', 'expected_result', s.expected_result)}
+          ${editArea('Actual', 'actual_result', s.actual_result)}
+        </div>
+        ${editArea('Remarks', 'remarks', s.remarks, 'The test run writes this when a case fails or is blocked.')}
+        ${editArea('Suggestions or observations', 'tester_notes', testerNoteItems(s).join('\n'), 'One note per line.')}
+        ${shotHtml}
+      </article>`
+    })
+    .join('\n')
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${escapeHtml(meta.title)}</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
+  <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
+      <div class="min-w-0">
+        <h1 class="text-lg font-semibold outline-none" contenteditable="true" data-field="title" spellcheck="true">${escapeHtml(meta.title)}</h1>
+        <p class="text-sm text-slate-500">Save writes the ledger and rebuilds the print report.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="save-state" class="text-sm text-slate-500"></span>
+        <button type="button" id="save-report" class="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-500">Save</button>
+      </div>
+    </div>
+  </header>
+  <main class="mx-auto max-w-5xl space-y-4 px-6 py-6">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="text-sm font-semibold text-slate-900">Report</h2>
+      <div class="mt-4 grid gap-4 md:grid-cols-2">
+        <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Tester<input data-field="tester" value="${escapeHtml(meta.tester)}" class="${inputClass}" /></label>
+        <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Report date<input data-field="date" value="${escapeHtml(meta.date)}" class="${inputClass}" /></label>
+      </div>
+    </section>
+    ${summaryTables(doc)}
+    <div class="space-y-4">${cards}</div>
+  </main>
+  <script>
+    const state = document.getElementById('save-state')
+    function fieldValue(root, name) {
+      const node = root.querySelector('[data-field="' + name + '"]')
+      if (!node) return ''
+      const tag = node.tagName
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'INPUT') return node.value
+      return (node.innerText || '').trim()
+    }
+    function lines(value) {
+      return String(value || '').split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean)
+    }
+    document.getElementById('save-report').addEventListener('click', async () => {
+      const scenarios = [...document.querySelectorAll('[data-case-id]')].map((card) => ({
+        test_case_id: card.getAttribute('data-case-id'),
+        description: fieldValue(card, 'description'),
+        role: fieldValue(card, 'role'),
+        status: fieldValue(card, 'status'),
+        steps: lines(fieldValue(card, 'steps')),
+        expected_result: fieldValue(card, 'expected_result'),
+        actual_result: fieldValue(card, 'actual_result'),
+        remarks: fieldValue(card, 'remarks'),
+        tester_notes: lines(fieldValue(card, 'tester_notes')),
+      }))
+      state.textContent = 'Saving…'
+      const res = await fetch('/api/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: fieldValue(document, 'title'),
+          tester: fieldValue(document, 'tester'),
+          date: fieldValue(document, 'date'),
+          scenarios,
+        }),
+      })
+      if (!res.ok) {
+        state.textContent = 'Save failed.'
+        return
+      }
+      state.textContent = 'Saved.'
+      location.reload()
+    })
+  </script>
+</body>
+</html>`
+}
+
 /** Write the print report. Pass { editable, shotPrefix } for the in-browser editor. */
 export function renderReport(doc, options = {}) {
-  return buildHtml(doc, reportMeta(doc), options)
+  const meta = reportMeta(doc)
+  if (options.editable) return buildEditableHtml(doc, meta, options)
+  return buildHtml(doc, meta, options)
 }
 
 export function writeQaReport(doc, options = {}) {

@@ -15,13 +15,18 @@ Reusable Playwright project. One test case is one file, `test-cases/<CASE-ID>/te
 npm run test:case -- PROJECT-ROLE-001
 npm run test:role -- employee
 npm run generate:report
+npm run edit:scenarios
 npm run modify:report
 npm run update:screenshots
 npm run update:screenshots -- PROJECT-ROLE-001
 npm run clear:test_cases
 ```
 
-`modify:report` opens the report in the browser. Edit the title, tester, date, and each case, then Save. That writes `test-cases/test-scenarios.json`. Ctrl+C stops the page.
+`edit:scenarios` is the page for the ledger. Set the roles under test once, then pick a role on each case. Change any case field, add or remove a case, and choose which PNG files are attached. Save writes `test-cases/test-scenarios.json` and rebuilds the print report. If the ledger file is missing, the page can start it from the blank sample. Ctrl+C stops the page.
+
+`npm run test:role -- employee` runs every case whose role name becomes `employee`. A name with spaces, such as Legal Manager, becomes `legal-manager`.
+
+`modify:report` opens the print layout for title, tester, date, and the result text on each card.
 
 `update:screenshots` attaches every PNG in `test-cases/<CASE-ID>/screenshots/` to that case and rebuilds the report. Add the case id after `--` to update one case.
 

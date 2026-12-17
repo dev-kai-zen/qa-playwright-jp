@@ -1,6 +1,7 @@
 {
   "title": "QA Testing",
   "updated_at": "",
+  "roles": [],
   "scenarios": [
     {
       "test_case_id": "PROJECT-ROLE-001",
@@ -9,7 +10,7 @@
       "role_code": "",
       "description": "",
       "steps": [
-        ""
+        { "prerequisite": "", "text": "" }
       ],
       "expected_result": "",
       "actual_result": "",
