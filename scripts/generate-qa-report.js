@@ -191,9 +191,9 @@ function buildCard(s, doc, options = {}) {
   const stepsList = records
     .map((step) => {
       const pre = step.prerequisite
-        ? `<div class="step-prereq"><span class="muted">Prerequisite</span> ${escapeHtml(step.prerequisite)}</div>`
+        ? `<div class="step-prereq">Prerequisite: ${escapeHtml(step.prerequisite)}</div>`
         : ''
-      return `<li>${pre}${escapeHtml(step.text)}</li>`
+      return `<li>${escapeHtml(step.text)}${pre}</li>`
     })
     .join('')
   const shotHtml = shots.length
@@ -344,7 +344,7 @@ function buildHtml(doc, meta, options = {}) {
     details.steps { margin:10px 0; border:1px solid var(--line); border-radius:6px; padding:8px 12px; background:#fff; }
     details.steps summary { color:var(--ink); font-weight:700; }
     .steps-list { margin:8px 0 0; padding-left:1.25rem; }
-    .step-prereq { color:var(--muted); font-size:9.5pt; margin-bottom:2px; }
+    .step-prereq { color:var(--muted); font-size:9.5pt; margin:2px 0 0 1rem; }
     .card-shots { display:grid; grid-template-columns:1fr; gap:12px; margin-top:12px; }
     .shot { margin:0; border:1px solid var(--line); border-radius:6px; overflow:hidden; background:#fff; break-inside:avoid; page-break-inside:avoid; }
     .shot img { display:block; width:100%; height:auto; max-width:100%; background:#fff; }
