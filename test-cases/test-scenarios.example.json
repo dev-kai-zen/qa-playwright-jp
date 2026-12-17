@@ -1,0 +1,23 @@
+{
+  "title": "QA Testing",
+  "updated_at": "",
+  "scenarios": [
+    {
+      "test_case_id": "PROJECT-ROLE-001",
+      "source": "APP",
+      "role": "",
+      "role_code": "",
+      "description": "",
+      "steps": [
+        ""
+      ],
+      "expected_result": "",
+      "actual_result": "",
+      "remarks": "",
+      "screenshots": [],
+      "status": "not_run",
+      "tester_notes": [],
+      "proof_notes": ""
+    }
+  ]
+}

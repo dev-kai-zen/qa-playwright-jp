@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Secrets and local identity (account, app URL, tester name)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+*-credentials.json
+service-account*.json
+
+# Signed-in browser (cookies, Google session, history)
+playwright-instance/profile/
+
+# Local cases, screenshots, and results. May show accounts and screen data.
+# The blank sample is the only file from test-cases that is committed.
+test-cases/**
+!test-cases/test-scenarios.example.json
+test-results/
+playwright-report/
+blob-report/
+reports/
+
+# Saved auth exports
+**/*storageState*
+**/*storage-state*
+playwright/.auth/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,57 @@
+# Generate test scenarios
+
+This file only edits `test-cases/test-scenarios.json`.
+
+Do not write `test.spec.js` in this pass. When the user also wants a script, finish the row, then follow [write-playwright-script.md](write-playwright-script.md).
+
+If `test-cases/test-scenarios.json` is missing, copy `test-cases/test-scenarios.example.json` to that path and replace the sample row.
+
+## Where detail comes from
+
+- **This folder only:** write `description`, `steps`, and `expected_result` from the user and from the document they attached. `proof_notes` stays a short hint. Do not invent source-file names.
+- **An application repo is open beside this kit:** you may name the owning screen in `proof_notes`. The row text itself stays in user language.
+
+## Ledger row
+
+Append or update one object per test case. Keep every key from the example. Status for a new row is `not_run`. Leave `actual_result`, `remarks`, and `screenshots` empty until a run fills them.
+
+| Field | Rule |
+|--------|------|
+| `source` | `"BRD"` when the case traces to the supplied BRD; `"APP"` when the behavior is not in that BRD |
+| `description`, `steps`, `expected_result` | User-facing language only. No Playwright locators. |
+| `proof_notes` | Hints for whoever writes the script |
+| `brd_reference` | Required on every `"source": "BRD"` row. Omit it on `"source": "APP"` rows. |
+| `role`, `role_code` | The role the person uses for this case |
+
+### BRD must come from the user
+
+Do not assume a document, control number, or requirement-id prefix.
+
+- The user must provide the BRD: attach it, paste a path, or link to where it lives.
+- If no BRD is attached and no path is given, stop and ask which document to use.
+- Use the same requirement id strings the BRD uses.
+
+`brd_reference` object:
+
+```json
+"brd_reference": {
+  "document_id": "<control or id from the BRD cover>",
+  "document_label": "<short name for reports>",
+  "document_title": "<full title from the BRD>",
+  "document_control_number": "<optional secondary id>",
+  "document_version": "<optional>",
+  "document_date": "<optional ISO date>",
+  "architecture_module": "<optional, only if the project defines one>",
+  "module_label": "<optional short module name>",
+  "requirement_ids": ["<FR-id-1>", "<FR-id-2>"],
+  "requirements": [
+    { "id": "<FR-id-1>", "statement": "<text from the BRD row>" },
+    { "id": "<FR-id-2>", "statement": "..." }
+  ],
+  "source_file": "<optional path for automation. Do not show this on the QA report.>"
+}
+```
+
+On the HTML report, show `document_id · document_label`. Copy each `statement` from the BRD row. List every requirement id the scenario is meant to prove under `requirement_ids`.
+
+If the user did not attach a BRD, do not invent `brd_reference`. Use `"source": "APP"` or ask.

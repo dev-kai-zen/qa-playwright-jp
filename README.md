@@ -1,0 +1,29 @@
+# QA Playwright kit
+
+Reusable Playwright project. One test case is one file, `test-cases/<CASE-ID>/test.spec.js`. The runner writes the result onto the matching row in `test-cases/test-scenarios.json`.
+
+## Setup
+
+1. `npm install`
+2. Copy `.env.example` to `.env` and set `QA_BASE_URL`.
+3. Copy `test-cases/test-scenarios.example.json` to `test-cases/test-scenarios.json`.
+4. `npm run profile` once and sign in. That browser profile stays on this machine.
+
+## Run
+
+```text
+npm run test:case -- PROJECT-ROLE-001
+npm run test:role -- employee
+npm run generate:report
+npm run clear:test_cases
+```
+
+`clear:test_cases` asks you to type `y` or `n` before it deletes local cases. `test-scenarios.example.json` stays.
+
+## What stays off GitHub
+
+`.env`, the signed-in browser profile, local scenarios and scripts under `test-cases/` (except the blank example), screenshots, the HTML report, and Playwright output. Those can contain accounts and what was on screen.
+
+## Instructions for an assistant
+
+[ai-instructions/README.md](ai-instructions/README.md)

@@ -1,0 +1,18 @@
+{
+  "name": "qa-playwright-jp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:case": "node scripts/run-test-case-id.js",
+    "test:role": "node scripts/run-role.js",
+    "generate:report": "node scripts/generate-qa-report.js",
+    "clear:test_cases": "node scripts/clear-test-cases.js",
+    "profile": "node playwright-instance/open-profile.js",
+    "postinstall": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "playwright": "^1.57.0"
+  }
+}
