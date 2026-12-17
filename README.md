@@ -4,10 +4,29 @@ Reusable Playwright project. One test case is one file, `test-cases/<CASE-ID>/te
 
 ## Setup
 
-1. `npm install`
-2. Copy `.env.example` to `.env` and set `QA_BASE_URL`.
-3. Copy `test-cases/test-scenarios.example.json` to `test-cases/test-scenarios.json`.
-4. `npm run profile` once and sign in. That browser profile stays on this machine.
+1. Install dependencies.
+
+```text
+npm install
+```
+
+2. Copy the env file, then set `QA_BASE_URL` in `.env`.
+
+```text
+cp .env.example .env
+```
+
+3. Copy the blank ledger.
+
+```text
+cp test-cases/test-scenarios.example.json test-cases/test-scenarios.json
+```
+
+4. Open the browser once and sign in. That browser profile stays on this machine.
+
+```text
+npm run setup:profile
+```
 
 ## Run
 
