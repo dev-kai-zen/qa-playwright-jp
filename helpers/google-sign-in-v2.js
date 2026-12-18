@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { baseUrl, loadQaEnv } from "./env.js";
-
+import { logCheckpoint } from "./log-checkpoint.js";
 
 loadQaEnv();
 
@@ -22,14 +22,36 @@ export async function signInWithGoogleV2(page) {
   const landedHome = (url) =>
     onApp(url) && (url.pathname === "/" || /signed_in/.test(url.search));
 
-  await page.goto(`${home}/login`);
+  await page.goto(`${home}/login`, { waitUntil: "domcontentloaded" });
 
   const dashboard = page.getByRole("heading", { name: "Dashboard" });
-  const alreadyIn = await dashboard
-    .waitFor({ state: "visible", timeout: 10_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (alreadyIn) return;
+  const googleButton = page.getByRole("button", {
+    name: "Google G Continue with Google",
+  });
+
+  const loginScreen = await Promise.race([
+    dashboard
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => "dashboard"),
+    googleButton
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => "google"),
+  ]).catch(() => null);
+
+  if (
+    loginScreen === "dashboard" ||
+    landedHome(new URL(page.url()))
+  ) {
+    await expect(dashboard).toBeVisible();
+    logCheckpoint("Already signed in. Skipping Google sign in.");
+    return;
+  }
+
+  if (loginScreen !== "google") {
+    throw new Error(
+      "Login page did not show Dashboard or Continue with Google within 30s.",
+    );
+  }
 
   const email = process.env.QA_GOOGLE_EMAIL?.trim();
   if (!email) {
@@ -38,11 +60,6 @@ export async function signInWithGoogleV2(page) {
   }
 
   logCheckpoint("Not signed in. Starting Google sign in.");
-
-  const googleButton = page.getByRole("button", {
-    name: "Google G Continue with Google",
-  });
-  await googleButton.waitFor({ state: "visible", timeout: 30_000 });
 
   const leftLogin = page.waitForURL((url) => onGoogle(url) || landedHome(url), {
     timeout: 60_000,
